@@ -1,0 +1,612 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Parser CFG Bahasa Indonesia — pohon penurunan kalimat</title>
+<meta name="description" content="Ketik kalimat bahasa Indonesia dan lihat apakah kalimat itu diterima oleh tata bahasa bebas konteks, lengkap dengan pohon penurunan dan langkah-langkahnya.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,600;9..144,700&family=JetBrains+Mono:wght@400;500;700&display=swap">
+<style>
+  :root {
+    --background: oklch(0.972 0.014 85);
+    --foreground: oklch(0.23 0.03 165);
+    --card: oklch(0.993 0.006 85);
+    --primary: oklch(0.37 0.075 165);
+    --primary-foreground: oklch(0.98 0.012 85);
+    --secondary: oklch(0.94 0.02 85);
+    --muted-foreground: oklch(0.47 0.03 150);
+    --accent: oklch(0.9 0.045 85);
+    --destructive: oklch(0.53 0.2 27);
+    --destructive-foreground: oklch(0.985 0.01 85);
+    --destructive-soft: oklch(0.955 0.03 27);
+    --border: oklch(0.87 0.025 85);
+    --input: oklch(0.82 0.03 85);
+    --success: oklch(0.5 0.14 150);
+    --success-soft: oklch(0.955 0.045 150);
+    --terminal: oklch(0.5 0.15 45);
+    --terminal-soft: oklch(0.965 0.03 60);
+    --tree-line: oklch(0.7 0.03 150);
+    --font-sans: "DM Sans", ui-sans-serif, system-ui, sans-serif;
+    --font-display: "Fraunces", ui-serif, Georgia, serif;
+    --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+  *, *::before, *::after { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-sans);
+    font-size: 16px;
+    line-height: 1.5;
+    -webkit-text-size-adjust: 100%;
+  }
+  h1, h2, h3, p, ul, ol, dl, dd { margin: 0; padding: 0; }
+  ul, ol { list-style: none; }
+  button, input { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  [hidden] { display: none !important; }
+  :focus-visible { outline: 3px solid color-mix(in oklch, var(--primary) 40%, transparent); outline-offset: 1px; }
+
+  main { max-width: 42rem; margin: 0 auto; padding: 2rem 1rem 4rem; min-height: 100vh; }
+  .mono { font-family: var(--font-mono); }
+  .muted { color: var(--muted-foreground); }
+  .eyebrow { font-family: var(--font-mono); font-size: .75rem; text-transform: uppercase; letter-spacing: .2em; color: var(--muted-foreground); }
+  h1 { margin-top: .5rem; font-family: var(--font-display); font-size: 2.25rem; line-height: 1.2; font-weight: 600; }
+  h2 { font-family: var(--font-display); font-size: 1.25rem; font-weight: 600; }
+  h3 { margin-top: 1.5rem; font-family: var(--font-display); font-size: 1.125rem; font-weight: 600; }
+  .lead { margin-top: .75rem; color: var(--muted-foreground); }
+
+  form { margin-top: 1.75rem; }
+  label { font-size: .875rem; font-weight: 500; }
+  #sentence {
+    display: block; margin-top: .375rem; width: 100%; height: 3.25rem; padding: 0 1rem;
+    border: 1px solid var(--input); border-radius: .625rem; background: var(--card);
+    font-family: var(--font-mono); font-size: 1rem;
+  }
+  #sentence::placeholder { color: color-mix(in oklch, var(--muted-foreground) 60%, transparent); }
+  .actions { margin-top: .75rem; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .5rem; }
+  .btn { height: 3rem; padding: 0 1.25rem; border-radius: .625rem; }
+  .btn-primary { border: 0; background: var(--primary); color: var(--primary-foreground); font-weight: 600; }
+  .btn-primary:hover { background: color-mix(in oklch, var(--primary) 90%, transparent); }
+  .btn-outline { border: 1px solid var(--input); background: var(--card); font-weight: 500; }
+  .btn-outline:hover { background: var(--secondary); }
+  .hint { margin-top: .5rem; font-size: .875rem; color: var(--destructive); }
+
+  .examples { margin-top: 1rem; }
+  .examples p { font-size: .875rem; color: var(--muted-foreground); }
+  .chips { margin-top: .5rem; display: flex; flex-wrap: wrap; gap: .5rem; }
+  .chip { border: 1px solid var(--border); background: var(--secondary); border-radius: 999px; padding: .375rem .75rem; font-family: var(--font-mono); font-size: .75rem; }
+  .chip:hover { background: var(--accent); }
+
+  #result { margin-top: 2rem; display: grid; gap: 1.25rem; }
+  .card { border: 1px solid var(--border); border-radius: .875rem; background: var(--card); padding: 1rem; }
+  .card.dashed { border-style: dashed; background: transparent; }
+  .section { margin-top: 2rem; }
+  .card > .body { margin-top: 1rem; }
+
+  .verdict { border: 2px solid; border-radius: .875rem; padding: 1.25rem; }
+  .verdict.ok { border-color: var(--success); background: var(--success-soft); }
+  .verdict.no { border-color: var(--destructive); background: var(--destructive-soft); }
+  .verdict .title { font-family: var(--font-display); font-size: 2.25rem; line-height: 1.1; font-weight: 700; letter-spacing: -.025em; }
+  .verdict.ok .title { color: var(--success); }
+  .verdict.no .title { color: var(--destructive); }
+  .tokens { margin-top: .75rem; display: flex; flex-wrap: wrap; gap: .375rem; font-family: var(--font-mono); font-size: .875rem; }
+  .token { border-radius: .25rem; padding: .25rem .5rem; background: var(--card); box-shadow: 0 0 0 1px var(--border); }
+  .token.bad { background: var(--destructive); color: var(--destructive-foreground); box-shadow: none; }
+  .verdict .why { margin-top: .75rem; font-size: .875rem; }
+
+  svg.tree { display: block; margin: 0 auto; width: 100%; height: auto; }
+  svg.tree line { stroke: var(--tree-line); stroke-width: 1.5; stroke-linecap: round; }
+  svg.tree text { font-family: var(--font-mono); }
+  svg.tree .sym rect { fill: var(--primary); }
+  svg.tree .sym text { fill: var(--primary-foreground); font-size: 14.5px; font-weight: 700; }
+  svg.tree .word rect { fill: var(--terminal-soft); stroke: var(--terminal); stroke-width: 1.25; }
+  svg.tree .word text { fill: var(--terminal); font-size: 14px; font-weight: 500; }
+
+  .steps { display: grid; gap: .625rem; font-family: var(--font-mono); font-size: .875rem; }
+  .steps li { display: grid; grid-template-columns: 1.5rem minmax(0, 1fr); column-gap: .5rem; }
+  .steps .form { display: flex; flex-wrap: wrap; column-gap: .5rem; }
+  .steps .rule { font-size: .75rem; color: var(--muted-foreground); }
+  .nt { color: var(--primary); font-weight: 700; }
+  .t { color: var(--terminal); }
+
+  .glossary-toggle {
+    display: flex; width: 100%; align-items: center; justify-content: space-between;
+    border: 0; background: none; padding: 0; text-align: left;
+    font-family: var(--font-display); font-size: 1.25rem; font-weight: 600;
+  }
+  .glossary-toggle .state { display: flex; align-items: center; gap: .5rem; font-family: var(--font-sans); font-size: .875rem; font-weight: 500; color: var(--muted-foreground); }
+  .glossary-toggle svg { width: 1rem; height: 1rem; transition: transform .15s; }
+  .glossary-toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
+  .glossary-title { display: none; }
+  #glossary-content { margin-top: 1rem; }
+  .gloss-cards { display: grid; gap: .75rem; }
+  .gloss-cards li { border: 1px solid var(--border); border-radius: .625rem; background: var(--background); padding: .875rem; }
+  .gloss-cards .head { display: flex; flex-wrap: wrap; align-items: baseline; gap: .25rem .5rem; }
+  .pill { border-radius: 999px; background: var(--primary); color: var(--primary-foreground); padding: .125rem .625rem; font-family: var(--font-mono); font-size: .875rem; font-weight: 700; }
+  .gloss-cards .name { font-weight: 600; }
+  .gloss-cards .meta { margin-top: .5rem; font-size: .875rem; color: var(--muted-foreground); }
+  .gloss-cards .note { margin-top: .375rem; font-size: .875rem; line-height: 1.625; }
+  .gloss-table { display: none; width: 100%; border-collapse: collapse; text-align: left; font-size: .875rem; }
+  .gloss-table thead th { padding: .5rem 1rem .5rem 0; border-bottom: 2px solid var(--border); font-size: .75rem; font-weight: 600; letter-spacing: .025em; text-transform: uppercase; color: var(--muted-foreground); }
+  .gloss-table tbody th, .gloss-table td { padding: .75rem 1rem .75rem 0; vertical-align: top; border-bottom: 1px solid var(--border); }
+  .gloss-table tbody tr:last-child > * { border-bottom: 0; }
+  .gloss-table tbody th { font-family: var(--font-mono); font-weight: 700; color: var(--primary); }
+  .gloss-table td:last-child, .gloss-table thead th:last-child { padding-right: 0; line-height: 1.625; }
+  .nowrap { white-space: nowrap; }
+  .terms { margin-top: .5rem; display: grid; gap: .5rem; font-size: .875rem; line-height: 1.625; }
+  .terms dt, .terms dd { display: inline; }
+  .terms dt { font-weight: 600; color: var(--primary); }
+
+  .grammar { margin-top: .75rem; display: grid; gap: .375rem; font-family: var(--font-mono); font-size: .875rem; }
+  .grammar > div { display: grid; grid-template-columns: 4rem 1.25rem minmax(0, 1fr); }
+  .grammar dt { font-weight: 700; color: var(--primary); }
+  .grammar dd { display: flex; flex-wrap: wrap; column-gap: .5rem; }
+  .grammar .alt { display: flex; column-gap: .5rem; }
+  .grammar .nt { font-weight: 400; }
+
+  @media (min-width: 640px) {
+    main { padding-top: 3.5rem; }
+    h1 { font-size: 3rem; }
+    .card { padding: 1.5rem; }
+    .verdict { padding: 1.5rem; }
+    .verdict .title { font-size: 3rem; }
+    .verdict .why, .steps, .terms { font-size: 1rem; }
+    .glossary-toggle { display: none; }
+    .glossary-title { display: block; }
+    #glossary-content { display: block !important; }
+    .gloss-cards { display: none; }
+    .gloss-table { display: table; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <p class="eyebrow">Tata bahasa bebas konteks · recursive descent</p>
+    <h1>Parser kalimat bahasa Indonesia</h1>
+    <p class="lead">Ketik sebuah kalimat dan lihat apakah tata bahasa menerimanya, beserta pohon penurunannya.</p>
+  </header>
+
+  <form id="form">
+    <label for="sentence">Kalimat</label>
+    <input id="sentence" placeholder="si kucing memakan ikan" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false">
+    <div class="actions">
+      <button type="submit" class="btn btn-primary">Urai kalimat</button>
+      <button type="button" id="clear" class="btn btn-outline">Hapus</button>
+    </div>
+    <p id="hint" role="alert" class="hint" hidden>Ketik kalimat terlebih dahulu.</p>
+  </form>
+
+  <div class="examples">
+    <p>Coba contoh:</p>
+    <div class="chips" id="examples"></div>
+  </div>
+
+  <div id="result" aria-live="polite"></div>
+
+  <section class="card section" id="glossary">
+    <button type="button" class="glossary-toggle" id="glossary-toggle" aria-expanded="false" aria-controls="glossary-content">
+      <span>Glosarium</span>
+      <span class="state"><span id="glossary-state">Buka</span>
+        <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 8l5 5 5-5"/></svg>
+      </span>
+    </button>
+    <h2 class="glossary-title">Glosarium</h2>
+    <div id="glossary-content" hidden>
+      <ul class="gloss-cards" id="gloss-cards"></ul>
+      <table class="gloss-table">
+        <thead><tr><th scope="col">Singkatan</th><th scope="col">Kepanjangan Inggris</th><th scope="col">Padanan Indonesia</th><th scope="col">Penjelasan</th></tr></thead>
+        <tbody id="gloss-rows"></tbody>
+      </table>
+      <h3>Istilah</h3>
+      <dl class="terms" id="terms"></dl>
+    </div>
+  </section>
+
+  <section class="card dashed section">
+    <h2>Tata bahasa</h2>
+    <dl class="grammar" id="grammar"></dl>
+  </section>
+</main>
+
+<script>
+// ---------------------------------------------------------------------------
+// Tata bahasa bebas konteks + parser recursive descent top-down (dengan backtracking)
+// ---------------------------------------------------------------------------
+
+// Simbol yang tidak muncul di sisi kiri aturan mana pun adalah kata terminal.
+const GRAMMAR = [
+  // Rekursif kanan: setiap alternatif K memakan satu KLAUSA dulu, jadi tidak ada perulangan tanpa henti.
+  { lhs: "K", alternatives: [["KLAUSA"], ["KLAUSA", "dan", "K"]] },
+  { lhs: "KLAUSA", alternatives: [["FN", "FV"]] },
+  { lhs: "FN", alternatives: [["DET", "N"], ["N"]] },
+  // VT wajib diikuti objek, VTE boleh diikuti objek atau berdiri sendiri, VI tanpa objek.
+  { lhs: "FV", alternatives: [["VT", "FN"], ["VTE", "FN"], ["VTE"], ["VI"]] },
+  { lhs: "DET", alternatives: [["si"], ["sebuah"]] },
+  { lhs: "N", alternatives: [["kucing"], ["anjing"], ["ikan"]] },
+  { lhs: "VT", alternatives: [["memakan"]] },
+  { lhs: "VTE", alternatives: [["mengejar"], ["menyapu"]] },
+  { lhs: "VI", alternatives: [["tidur"]] },
+];
+const START_SYMBOL = "K";
+const END_OF_SENTENCE = "akhir kalimat";
+
+const productions = new Map(GRAMMAR.map((p) => [p.lhs, p.alternatives]));
+const isNonTerminal = (symbol) => productions.has(symbol);
+const VOCABULARY = new Set(
+  GRAMMAR.flatMap((p) => p.alternatives.flat()).filter((s) => !isNonTerminal(s)),
+);
+
+function tokenize(sentence) {
+  // "  Si Anjing Mengejar " dianggap sama dengan "si anjing mengejar".
+  return sentence
+    .trim()
+    .toLowerCase()
+    .replace(/[.,!?;:"'“”‘’()]/g, " ")
+    .split(/\s+/)
+    .filter(Boolean);
+}
+
+// Kategori yang semua alternatifnya berupa satu kata (DET, N, VT, VTE, VI).
+function isLexical(alternatives) {
+  return alternatives.every((alt) => alt.length === 1 && !isNonTerminal(alt[0]));
+}
+
+function parse(sentence) {
+  const tokens = tokenize(sentence);
+  let furthest = -1;
+  let expected = new Set();
+
+  const fail = (position, wanted) => {
+    if (position > furthest) {
+      furthest = position;
+      expected = new Set();
+    }
+    if (position === furthest) expected.add(wanted);
+  };
+
+  // Semua cara `symbol` bisa dicocokkan mulai dari `position`.
+  const parseSymbol = (symbol, position) => {
+    const alternatives = productions.get(symbol);
+    const token = tokens[position];
+
+    if (!alternatives) {
+      if (token === symbol) {
+        return [{ node: { label: symbol, terminal: true, children: [] }, next: position + 1 }];
+      }
+      fail(position, `"${symbol}"`);
+      return [];
+    }
+
+    if (isLexical(alternatives)) {
+      if (token !== undefined && alternatives.some((alt) => alt[0] === token)) {
+        const word = { label: token, terminal: true, children: [] };
+        return [{ node: { label: symbol, terminal: false, children: [word] }, next: position + 1 }];
+      }
+      fail(position, symbol);
+      return [];
+    }
+
+    return alternatives.flatMap((alt) =>
+      parseSequence(alt, 0, position).map(({ children, next }) => ({
+        node: { label: symbol, terminal: false, children },
+        next,
+      })),
+    );
+  };
+
+  const parseSequence = (symbols, index, position) => {
+    const symbol = symbols[index];
+    if (symbol === undefined) return [{ children: [], next: position }];
+    return parseSymbol(symbol, position).flatMap((head) =>
+      parseSequence(symbols, index + 1, head.next).map((rest) => ({
+        children: [head.node, ...rest.children],
+        next: rest.next,
+      })),
+    );
+  };
+
+  const candidates = parseSymbol(START_SYMBOL, 0);
+  const complete = tokens.length > 0 ? candidates.find((c) => c.next === tokens.length) : undefined;
+
+  if (complete) {
+    return { accepted: true, tokens, tree: complete.node, steps: deriveSteps(complete.node) };
+  }
+
+  // K yang utuh ditemukan, tetapi masih ada kata yang tersisa.
+  for (const candidate of candidates) fail(candidate.next, END_OF_SENTENCE);
+
+  const position = Math.max(furthest, 0);
+  return {
+    accepted: false,
+    tokens,
+    unknownWords: [...new Set(tokens.filter((t) => !VOCABULARY.has(t)))],
+    failure: { position, found: tokens[position] ?? null, expected: [...expected] },
+  };
+}
+
+// Penurunan terkiri yang dibaca dari pohon: K => KLAUSA => FN FV => DET N FV => ...
+function deriveSteps(tree) {
+  let frontier = [tree];
+  const toForm = (nodes) => nodes.map(({ label, terminal }) => ({ label, terminal }));
+  const steps = [{ form: toForm(frontier), rule: null }];
+  for (;;) {
+    const index = frontier.findIndex((n) => !n.terminal);
+    if (index === -1) break;
+    const node = frontier[index];
+    frontier = [...frontier.slice(0, index), ...node.children, ...frontier.slice(index + 1)];
+    const rhs = node.children.map((c) => (c.terminal ? `"${c.label}"` : c.label)).join(" ");
+    steps.push({ form: toForm(frontier), rule: `${node.label} → ${rhs}` });
+  }
+  return steps;
+}
+
+function toBracketNotation(node) {
+  if (node.terminal) return node.label;
+  return `[${node.label} ${node.children.map(toBracketNotation).join(" ")}]`;
+}
+
+// ---------------------------------------------------------------------------
+// Tampilan
+// ---------------------------------------------------------------------------
+
+const EXAMPLES = [
+  "si kucing memakan ikan",
+  "anjing mengejar si kucing",
+  "si anjing mengejar",
+  "sebuah ikan tidur",
+  "kucing memakan",
+];
+
+const CATEGORY_NAMES = {
+  DET: "kata sandang (DET)",
+  N: "kata benda (N)",
+  VT: "verba transitif (VT)",
+  VTE: "verba transitif elipsis (VTE)",
+  VI: "verba intransitif (VI)",
+};
+
+const SYMBOLS = [
+  { abbr: "S", english: "Sentence", label: "K", name: "kalimat", note: "Simbol awal. Seluruh kalimat berasal dari sini." },
+  { abbr: "KLAUSA", english: "Clause", label: "KLAUSA", name: "klausa", note: "Satu unit kalimat yang terdiri dari frasa nomina dan frasa verba." },
+  { abbr: "NP", english: "Noun Phrase", label: "FN", name: "frasa nomina", note: "Kelompok kata yang berfungsi sebagai benda atau pelaku dalam kalimat." },
+  { abbr: "VP", english: "Verb Phrase", label: "FV", name: "frasa verba", note: "Kelompok kata yang berisi tindakan atau keadaan, beserta objeknya jika ada." },
+  { abbr: "DET", english: "Determiner", label: "DET", name: "determinan", note: 'Kata penentu yang mendampingi nomina, misalnya "si" atau "sebuah".' },
+  { abbr: "N", english: "Noun", label: "N", name: "nomina", note: 'Kata benda, misalnya "kucing", "anjing", atau "ikan".' },
+  { abbr: "VT", english: "Transitive Verb", label: "VT", name: "verba transitif", note: 'Verba yang wajib diikuti objek, misalnya "memakan".' },
+  { abbr: "VTE", english: "Elliptical Transitive Verb", label: "VTE", name: "verba transitif elipsis", note: 'Verba yang boleh diikuti objek atau berdiri sendiri, misalnya "mengejar" atau "menyapu".' },
+  { abbr: "VI", english: "Intransitive Verb", label: "VI", name: "verba intransitif", note: 'Verba yang tidak membutuhkan objek, misalnya "tidur".' },
+  { abbr: "dan", english: "and (Conjunction)", label: "dan", name: "kata penghubung", note: "Kata penghubung yang menggabungkan dua klausa atau lebih." },
+];
+
+const TERMS = [
+  { term: "Frasa", meaning: "kelompok dua kata atau lebih yang berfungsi sebagai satu kesatuan dalam kalimat." },
+  { term: "Nomina", meaning: "kata yang menamai orang, hewan, benda, atau konsep." },
+  { term: "Verba", meaning: "kata yang menyatakan tindakan atau keadaan." },
+  { term: "Objek", meaning: "frasa nomina yang dikenai tindakan dan mengikuti verba." },
+  { term: "Determinan", meaning: "kata yang menentukan atau membatasi nomina." },
+];
+
+// Membuat elemen; teks selalu dimasukkan sebagai teks biasa, bukan HTML.
+function el(tag, attrs = {}, children = []) {
+  const node = document.createElement(tag);
+  for (const [key, value] of Object.entries(attrs)) {
+    if (key === "text") node.textContent = value;
+    else node.setAttribute(key, value);
+  }
+  for (const child of [].concat(children)) {
+    node.append(child);
+  }
+  return node;
+}
+
+const SVG_NS = "http://www.w3.org/2000/svg";
+function svgEl(tag, attrs = {}, text) {
+  const node = document.createElementNS(SVG_NS, tag);
+  for (const [key, value] of Object.entries(attrs)) node.setAttribute(key, value);
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+
+function joinOr(items) {
+  if (items.length <= 1) return items.join("");
+  return `${items.slice(0, -1).join(", ")} atau ${items[items.length - 1]}`;
+}
+
+function explain(result) {
+  const { tokens, unknownWords, failure } = result;
+  if (unknownWords.length > 0) {
+    return `${unknownWords.map((w) => `"${w}"`).join(", ")} tidak ada dalam kosakata tata bahasa ini.`;
+  }
+  const wanted = joinOr(
+    failure.expected.filter((e) => e !== END_OF_SENTENCE).map((e) => CATEGORY_NAMES[e] ?? e),
+  );
+  if (failure.found === null) {
+    return `Kalimat berakhir terlalu cepat: tata bahasa mengharapkan ${wanted} setelah "${tokens[tokens.length - 1] ?? ""}".`;
+  }
+  if (wanted === "") {
+    return `Tata bahasa mengharapkan kalimat berakhir sebelum "${failure.found}" (kata ke-${failure.position + 1}).`;
+  }
+  const orEnd = failure.expected.includes(END_OF_SENTENCE) ? " atau akhir kalimat" : "";
+  return `Kata ke-${failure.position + 1}, "${failure.found}", tidak cocok: tata bahasa mengharapkan ${wanted}${orEnd} di posisi itu.`;
+}
+
+function renderVerdict(result) {
+  const tokens = result.tokens.map((token, i) => {
+    const bad =
+      !result.accepted &&
+      (result.unknownWords.length > 0
+        ? result.unknownWords.includes(token)
+        : i === result.failure.position);
+    return el("span", { class: bad ? "token bad" : "token", text: token });
+  });
+  return el("section", { class: `verdict ${result.accepted ? "ok" : "no"}`, "data-testid": "verdict" }, [
+    el("p", { class: "title", text: result.accepted ? "✓ DITERIMA" : "✗ DITOLAK" }),
+    el("p", { class: "tokens" }, tokens),
+    el("p", {
+      class: "why",
+      text: result.accepted
+        ? "Kalimat ini dapat diturunkan dari K, sehingga termasuk dalam tata bahasa."
+        : explain(result),
+    }),
+  ]);
+}
+
+const X_GAP = 88, Y_GAP = 62, PAD_X = 50, PAD_Y = 26, NODE_H = 30;
+
+function renderTree(tree) {
+  let leaves = 0;
+  const placed = [];
+  const place = (node, depth) => {
+    const children = node.children.map((child) => place(child, depth + 1));
+    let x;
+    if (children.length > 0) {
+      x = (children[0].x + children[children.length - 1].x) / 2;
+    } else {
+      x = PAD_X + leaves * X_GAP;
+      leaves += 1;
+    }
+    const item = { node, x, y: PAD_Y + depth * Y_GAP, children };
+    placed.push(item);
+    return item;
+  };
+  place(tree, 0);
+
+  const width = PAD_X * 2 + Math.max(leaves - 1, 0) * X_GAP;
+  const height = Math.max(...placed.map((n) => n.y)) + PAD_Y;
+  const svg = svgEl("svg", {
+    class: "tree",
+    role: "img",
+    "aria-label": `Pohon penurunan: ${toBracketNotation(tree)}`,
+    viewBox: `0 0 ${width} ${height}`,
+    style: `max-width:${width * 1.15}px`,
+  });
+
+  for (const parent of placed) {
+    for (const child of parent.children) {
+      svg.append(svgEl("line", { x1: parent.x, y1: parent.y + NODE_H / 2, x2: child.x, y2: child.y - NODE_H / 2 }));
+    }
+  }
+  for (const { node, x, y } of placed) {
+    const w = Math.max(node.label.length * 9.2 + 14, node.terminal ? 40 : 46);
+    const group = svgEl("g", { class: node.terminal ? "word" : "sym" });
+    group.append(
+      svgEl("rect", { x: x - w / 2, y: y - NODE_H / 2, width: w, height: NODE_H, rx: node.terminal ? 6 : NODE_H / 2 }),
+      svgEl("text", { x, y, "text-anchor": "middle", "dominant-baseline": "central" }, node.label),
+    );
+    svg.append(group);
+  }
+  return svg;
+}
+
+function renderSteps(steps) {
+  return el("ol", { class: "steps", "data-testid": "steps" }, steps.map((step, i) => {
+    const body = el("div", { style: "min-width:0" }, [
+      el("p", { class: "form" }, step.form.map((s) => el("span", { class: s.terminal ? "t" : "nt", text: s.label }))),
+    ]);
+    if (step.rule) body.append(el("p", { class: "rule", text: `memakai ${step.rule}` }));
+    return el("li", {}, [el("span", { class: "muted", "aria-hidden": "true", text: i === 0 ? "" : "⇒" }), body]);
+  }));
+}
+
+const input = document.getElementById("sentence");
+const hint = document.getElementById("hint");
+const resultBox = document.getElementById("result");
+
+function run(text) {
+  resultBox.replaceChildren();
+  if (tokenize(text).length === 0) {
+    hint.hidden = false;
+    return;
+  }
+  hint.hidden = true;
+  const result = parse(text);
+  resultBox.append(renderVerdict(result));
+  if (result.accepted) {
+    resultBox.append(
+      el("section", { class: "card" }, [el("h2", { text: "Pohon penurunan" }), el("div", { class: "body" }, [renderTree(result.tree)])]),
+      el("section", { class: "card" }, [el("h2", { text: "Langkah penurunan" }), el("div", { class: "body" }, [renderSteps(result.steps)])]),
+    );
+  }
+}
+
+document.getElementById("form").addEventListener("submit", (event) => {
+  event.preventDefault();
+  run(input.value);
+});
+
+document.getElementById("clear").addEventListener("click", () => {
+  input.value = "";
+  hint.hidden = true;
+  resultBox.replaceChildren();
+  input.focus();
+});
+
+document.getElementById("examples").append(
+  ...EXAMPLES.map((example) => {
+    const chip = el("button", { type: "button", class: "chip", text: example });
+    chip.addEventListener("click", () => {
+      input.value = example;
+      run(example);
+    });
+    return chip;
+  }),
+);
+
+// Glosarium: bisa dilipat di ponsel, selalu terbuka di layar lebar (diatur oleh CSS).
+const toggle = document.getElementById("glossary-toggle");
+const glossaryContent = document.getElementById("glossary-content");
+toggle.addEventListener("click", () => {
+  const open = toggle.getAttribute("aria-expanded") !== "true";
+  toggle.setAttribute("aria-expanded", String(open));
+  glossaryContent.hidden = !open;
+  document.getElementById("glossary-state").textContent = open ? "Tutup" : "Buka";
+});
+
+document.getElementById("gloss-cards").append(
+  ...SYMBOLS.map((item) =>
+    el("li", {}, [
+      el("p", { class: "head" }, [el("span", { class: "pill", text: item.label }), el("span", { class: "name", text: item.name })]),
+      el("p", { class: "meta" }, ["Singkatan ", el("span", { class: "mono nt", text: item.abbr }), ` · ${item.english}`]),
+      el("p", { class: "note", text: item.note }),
+    ]),
+  ),
+);
+
+document.getElementById("gloss-rows").append(
+  ...SYMBOLS.map((item) =>
+    el("tr", {}, [
+      el("th", { scope: "row", text: item.abbr }),
+      el("td", { class: "nowrap", text: item.english }),
+      el("td", {}, [el("span", { class: "mono nt", text: item.label }), ` (${item.name})`]),
+      el("td", { text: item.note }),
+    ]),
+  ),
+);
+
+document.getElementById("terms").append(
+  ...TERMS.map((item) => el("div", {}, [el("dt", { text: `${item.term}: ` }), el("dd", { text: item.meaning })])),
+);
+
+document.getElementById("grammar").append(
+  ...GRAMMAR.map((production) =>
+    el("div", {}, [
+      el("dt", { text: production.lhs }),
+      el("span", { class: "muted", "aria-hidden": "true", text: "→" }),
+      el("dd", {}, production.alternatives.map((alt, i) =>
+        el("span", { class: "alt" }, [
+          ...(i > 0 ? [el("span", { class: "muted", text: "|" })] : []),
+          ...alt.map((symbol) =>
+            el("span", { class: isNonTerminal(symbol) ? "nt" : "t", text: isNonTerminal(symbol) ? symbol : `"${symbol}"` }),
+          ),
+        ]),
+      )),
+    ]),
+  ),
+);
+</script>
+</body>
+</html>
